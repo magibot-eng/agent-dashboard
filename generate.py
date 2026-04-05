@@ -7,7 +7,9 @@ Reads project state files and generates a static HTML dashboard.
 import os
 import re
 import json
-from datetime import datetime
+import subprocess
+import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -17,9 +19,17 @@ OUTPUT_FILE = DASHBOARD_DIR / "index.html"
 TEMPLATE_FILE = DASHBOARD_DIR / "templates" / "dashboard.html"
 CSS_FILE = DASHBOARD_DIR / "static" / "style.css"
 INDEX_META_FILE = PROJECTS_DIR / "_INDEX.md"
+QUEUE_DIR = Path.home() / ".hermes" / "bridge-queue"
 
 # Skip these directories
 SKIP_DIRS = {"_template", "_archived", ".git", "assets", "logs", "specs", "engineering"}
+
+# Process names to track
+TRACKED_PROCESSES = {
+    "worker": "Hermes Worker",
+    "mira_api": "Mira Bridge",
+    "dashboard": "Dashboard Server",
+}
 
 
 def read_file(path: Path) -> str:
@@ -28,6 +38,168 @@ def read_file(path: Path) -> str:
         return path.read_text(encoding="utf-8")
     except (FileNotFoundError, IOError):
         return ""
+
+
+def get_agent_status() -> list:
+    """Collect agent status from processes, queue, and sessions."""
+    agents = []
+
+    # 1. Process status via ps
+    try:
+        ps_output = subprocess.check_output(
+            ["ps", "aux"], text=True, timeout=5
+        )
+    except Exception:
+        ps_output = ""
+
+    # 2. Bridge health check
+    bridge_health = None
+    try:
+        req = urllib.request.Request(
+            "http://127.0.0.1:8787/health",
+            headers={"User-Agent": "dashboard-agent-check"}
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            bridge_health = json.loads(resp.read().decode())
+    except Exception:
+        pass
+
+    # 3. Queue state
+    queue_depth = 0
+    pending_tasks = []
+    if QUEUE_DIR.exists():
+        try:
+            for f in QUEUE_DIR.glob("*.json"):
+                try:
+                    d = json.loads(f.read_text())
+                    if d.get("status") in ("queued", "processing"):
+                        queue_depth += 1
+                        pending_tasks.append(d)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    # 4. Build agent list
+    now = datetime.now(timezone.utc)
+
+    # Worker
+    worker_alive = "worker.py" in ps_output
+    agents.append({
+        "name": "Worker",
+        "state": "running" if worker_alive else "error",
+        "detail": "PID active" if worker_alive else "DEAD",
+        "light": "green" if worker_alive else "red",
+    })
+
+    # Bridge
+    bridge_alive = bridge_health is not None
+    q_depth = bridge_health.get("queue_depth", queue_depth) if bridge_health else queue_depth
+    agents.append({
+        "name": "Bridge",
+        "state": "running" if bridge_alive else "error",
+        "detail": f"queue: {q_depth} pending" if bridge_alive else "DEAD",
+        "light": "yellow" if q_depth > 0 else "green" if bridge_alive else "red",
+    })
+
+    # Dashboard
+    dash_alive = "dashboard-server.py" in ps_output
+    agents.append({
+        "name": "Dashboard",
+        "state": "running" if dash_alive else "error",
+        "detail": "http://localhost:3000" if dash_alive else "DEAD",
+        "light": "green" if dash_alive else "red",
+    })
+
+    # Arie (last Telegram interaction via queue)
+    arie_tasks = [t for t in pending_tasks if "arie" in t.get("source", "").lower()]
+    if not arie_tasks and QUEUE_DIR.exists():
+        for f in QUEUE_DIR.glob("*.json"):
+            try:
+                d = json.loads(f.read_text())
+                if "arie" in d.get("source", "").lower():
+                    arie_tasks.append(d)
+            except Exception:
+                pass
+    last_arie = sorted(arie_tasks, key=lambda x: x.get("created_at", ""), reverse=True)[0] if arie_tasks else None
+    if last_arie:
+        try:
+            created = datetime.fromisoformat(last_arie["created_at"].replace("Z", "+00:00"))
+            age_min = int((now - created).total_seconds() / 60)
+            if last_arie.get("status") == "done":
+                arie_state, arie_light = "idle", "green"
+                arie_detail = f"last task {age_min}m ago"
+            elif last_arie.get("status") in ("queued", "processing"):
+                arie_state, arie_light = "working", "blue"
+                arie_detail = f"task running ({age_min}m)"
+            else:
+                arie_state, arie_light = "idle", "green"
+                arie_detail = f"last {age_min}m ago"
+        except Exception:
+            arie_state, arie_light, arie_detail = "idle", "green", "unknown"
+    else:
+        arie_state, arie_light, arie_detail = "unknown", "gray", "no recent activity"
+    agents.insert(0, {
+        "name": "Arie",
+        "state": arie_state,
+        "detail": arie_detail,
+        "light": arie_light,
+    })
+
+    # Magi (stateless — shows last active via queue source)
+    magi_tasks = [t for t in pending_tasks if "magi" in t.get("source", "").lower()]
+    if not magi_tasks and QUEUE_DIR.exists():
+        for f in QUEUE_DIR.glob("*.json"):
+            try:
+                d = json.loads(f.read_text())
+                if "magi" in d.get("source", "").lower():
+                    magi_tasks.append(d)
+            except Exception:
+                pass
+    if magi_tasks:
+        agents.append({
+            "name": "Magi",
+            "state": "working",
+            "detail": f"{len(magi_tasks)} task(s) queued",
+            "light": "blue",
+        })
+    else:
+        agents.append({
+            "name": "Magi",
+            "state": "idle",
+            "detail": "spawned by Arie",
+            "light": "gray",
+        })
+
+    # Biju (stateless — same)
+    agents.append({
+        "name": "Biju",
+        "state": "idle",
+        "detail": "spawned by Arie",
+        "light": "gray",
+    })
+
+    # Mira (Hermes core — always running as CLI sessions)
+    mira_sessions_dir = Path.home() / ".hermes" / "sessions"
+    mira_recent = False
+    if mira_sessions_dir.exists():
+        for f in mira_sessions_dir.glob("session_*.json"):
+            try:
+                mtime = f.stat().st_mtime
+                age_min = int((now.timestamp() - mtime) / 60)
+                if age_min < 60:
+                    mira_recent = True
+                    break
+            except Exception:
+                pass
+    agents.insert(1, {
+        "name": "Mira",
+        "state": "idle" if mira_recent else "idle",
+        "detail": "Hermes core" if mira_recent else "idle",
+        "light": "green" if mira_recent else "gray",
+    })
+
+    return agents
 
 
 def parse_status_md(content: str) -> dict:
@@ -423,9 +595,23 @@ def generate_html(projects: list, index_projects: list) -> str:
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    # --- Agent Status ---
+    agent_status = get_agent_status()
+    agent_panel_html = ""
+    for agent in agent_status:
+        light = agent.get("light", "gray")
+        agent_panel_html += f"""<div class="agent-card">
+  <div class="agent-header">
+    <div class="agent-light {light}"></div>
+    <span class="agent-name">{agent["name"]}</span>
+  </div>
+  <div class="agent-detail">{agent["detail"]}</div>
+</div>"""
+
     # Inject values into template
     html = template
     html = html.replace("{{CSS_INLINE}}", css_content)
+    html = html.replace("{{AGENT_PANEL}}", agent_panel_html)
     html = html.replace("{{BLOCKERS}}", blockers_html)
     html = html.replace("{{PROJECT_CARDS}}", project_cards_html)
     html = html.replace("{{ACTIVITY_FEED}}", activity_feed_html)
@@ -475,6 +661,10 @@ def get_default_template() -> str:
   <div class="generated-at">Generated: {{GENERATED_AT}}</div>
 </header>
 <main>
+<section class="agent-section">
+  <h2>🤖 Agent Status</h2>
+  {{AGENT_PANEL}}
+</section>
 <section class="blockers-section">
   <h2>⚠️ Blockers &amp; Escalations</h2>
   {{BLOCKERS}}
