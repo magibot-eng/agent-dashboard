@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Dashboard</title>
+<style>/* Agent Dashboard — Dark Theme */
+
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-card: #1c2128;
+  --border: #30363d;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #6e7681;
+  --accent-green: #3fb950;
+  --accent-yellow: #d29922;
+  --accent-red: #f85149;
+  --accent-blue: #58a6ff;
+  --accent-purple: #bc8cff;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.dashboard-header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 24px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.dashboard-header h1 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.header-stats {
+  display: flex;
+  gap: 20px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.header-stats span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.generated-at {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+main {
+  padding: 20px 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+section {
+  margin-bottom: 32px;
+}
+
+section h2 {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Blocker Cards */
+.blocker-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.blocker-card.blocked {
+  border-left: 3px solid var(--accent-yellow);
+}
+
+.blocker-card.escalated {
+  border-left: 3px solid var(--accent-red);
+}
+
+.blocker-card.resolved {
+  border-left: 3px solid var(--accent-green);
+  opacity: 0.7;
+}
+
+.blocker-project {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-blue);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  min-width: 120px;
+  padding-top: 2px;
+}
+
+.blocker-text {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.blocker-time {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.no-blockers {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+  color: var(--accent-green);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Project Cards */
+.project-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.project-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px 16px;
+}
+
+.project-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.project-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.status-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.status-badge.active { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); }
+.status-badge.blocked { background: rgba(210, 153, 34, 0.15); color: var(--accent-yellow); }
+.status-badge.escalated { background: rgba(248, 81, 73, 0.15); color: var(--accent-red); }
+.status-badge.paused { background: rgba(139, 148, 158, 0.15); color: var(--text-secondary); }
+.status-badge.unknown { background: rgba(139, 148, 158, 0.15); color: var(--text-muted); }
+
+.project-phase {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.project-updated {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Activity Feed */
+.activity-feed {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.activity-item {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.activity-item:last-child {
+  border-bottom: none;
+}
+
+.activity-time {
+  color: var(--text-muted);
+  font-size: 11px;
+  min-width: 140px;
+  font-family: 'SF Mono', Monaco, monospace;
+}
+
+.activity-agent {
+  font-weight: 600;
+  color: var(--accent-purple);
+  min-width: 50px;
+}
+
+.activity-project {
+  color: var(--accent-blue);
+  min-width: 100px;
+}
+
+.activity-text {
+  flex: 1;
+  color: var(--text-primary);
+}
+
+.no-activity {
+  padding: 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* Timeline */
+.timeline-container {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+  overflow-x: auto;
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.timeline-row:last-child {
+  margin-bottom: 0;
+}
+
+.timeline-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-purple);
+  min-width: 60px;
+}
+
+.timeline-bar {
+  flex: 1;
+  height: 24px;
+  background: var(--bg-secondary);
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+}
+
+.timeline-segment {
+  position: absolute;
+  height: 100%;
+  border-radius: 4px;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  color: var(--bg-primary);
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.segment-active { background: var(--accent-green); }
+.segment-blocked { background: var(--accent-yellow); }
+.segment-idle { background: var(--text-muted); }
+
+/* Next Actions */
+.next-actions-list {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.next-action {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.next-action:last-child {
+  border-bottom: none;
+}
+
+.next-action-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.next-action-project {
+  font-weight: 600;
+  color: var(--accent-blue);
+  font-size: 11px;
+}
+
+.next-action-task {
+  color: var(--text-primary);
+}
+
+.next-action-owner {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Summary Stats */
+.summary-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+  text-align: center;
+}
+
+.stat-number {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .dashboard-header {
+    padding: 12px 16px;
+  }
+
+  main {
+    padding: 16px;
+  }
+
+  .header-stats {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .project-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .activity-item {
+    flex-wrap: wrap;
+  }
+
+  .activity-time {
+    min-width: auto;
+  }
+}
+</style>
+</head>
+<body>
+<header class="dashboard-header">
+  <h1>🤖 Agent Dashboard</h1>
+  <div class="header-stats">
+    <span>6 projects</span>
+    <span class="stat-active">🟢 0 active</span>
+    <span class="stat-blocked">🟡 0 blocked</span>
+    <span class="stat-escalated">🔴 0 escalated</span>
+  </div>
+  <div class="generated-at">Generated: 2026-04-04 23:27:53</div>
+</header>
+<main>
+<section class="blockers-section">
+  <h2>⚠️ Blockers &amp; Escalations</h2>
+  
+        <div class="blocker-card escalated">
+          <div class="blocker-project">agent-dashboard</div>
+          <div class="blocker-text">Blockers section shows `` items from TASKS.md across all projects</div>
+        </div>
+        <div class="blocker-card escalated">
+          <div class="blocker-project">airbnb-expense-filing</div>
+          <div class="blocker-text">Awaiting Wago sign-off on the first filed receipt/workflow shape</div>
+        </div>
+        <div class="blocker-card escalated">
+          <div class="blocker-project">airbnb-expense-filing</div>
+          <div class="blocker-text">Awaiting confirmation on final spreadsheet columns and category structure</div>
+        </div>
+        <div class="blocker-card escalated">
+          <div class="blocker-project">automation-smoketest</div>
+          <div class="blocker-text">Awaiting further execution or confirmation if needed</div>
+        </div>
+        <div class="blocker-card escalated">
+          <div class="blocker-project">phase1-bridge-project-state</div>
+          <div class="blocker-text">Need the first downstream project spec to test the full handoff loop</div>
+        </div>
+        <div class="blocker-card escalated">
+          <div class="blocker-project">phase1-bridge-project-state</div>
+          <div class="blocker-text">Bridge response currently includes Hermes session/resume wrapper text before the actual answer, so exact-clean downstream parsing may need tightening later</div>
+        </div>
+</section>
+<section class="projects-section">
+  <h2>📋 Project Status</h2>
+  <div class="project-cards">
+        <div class="project-card">
+          <div class="project-header">
+            <span class="project-name">360-experience-creator</span>
+            <span class="status-badge unknown">⚪ Unknown</span>
+          </div>
+          <div class="project-phase">Phase: unknown</div>
+          <div class="project-updated">Last updated: </div>
+        </div>
+        <div class="project-card">
+          <div class="project-header">
+            <span class="project-name">agent-dashboard</span>
+            <span class="status-badge unknown">⚪ Unknown</span>
+          </div>
+          <div class="project-phase">Phase: unknown</div>
+          <div class="project-updated">Last updated: </div>
+        </div>
+        <div class="project-card">
+          <div class="project-header">
+            <span class="project-name">airbnb-expense-filing</span>
+            <span class="status-badge  green">⚪ Unknown</span>
+          </div>
+          <div class="project-phase">Phase: manual → OCR → full automation</div>
+          <div class="project-updated">Last updated:  2026-04-03 by  Mira</div>
+        </div>
+        <div class="project-card">
+          <div class="project-header">
+            <span class="project-name">automation-smoketest</span>
+            <span class="status-badge  green">⚪ Unknown</span>
+          </div>
+          <div class="project-phase">Phase: ** intake received</div>
+          <div class="project-updated">Last updated:  2026-04-04 by  Mira</div>
+        </div>
+        <div class="project-card">
+          <div class="project-header">
+            <span class="project-name">bridge-async-fix</span>
+            <span class="status-badge unknown">⚪ Unknown</span>
+          </div>
+          <div class="project-phase">Phase: unknown</div>
+          <div class="project-updated">Last updated: </div>
+        </div>
+        <div class="project-card">
+          <div class="project-header">
+            <span class="project-name">phase1-bridge-project-state</span>
+            <span class="status-badge //127.0.0.1:8787/health` responds and `post /query` returns a live mira response">⚪ Unknown</span>
+          </div>
+          <div class="project-phase">Phase: ** Step 2 — structured project-state setup</div>
+          <div class="project-updated">Last updated:  2026-04-03 by  Mira</div>
+        </div></div>
+</section>
+<section class="activity-section">
+  <h2>📜 Overnight Activity Feed</h2>
+  <div class="activity-filters">
+    <input type="text" id="activity-search" placeholder="Filter by agent or project...">
+  </div>
+  <div class="activity-date-group"><div class="activity-date"> 2026-04-04</div><div class="activity-entries">
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[automation-smoketest]</span>
+            <span class="activity-action">Request `automation-smoketest-001` received from arie</span>
+          </div>
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[automation-smoketest]</span>
+            <span class="activity-action">Project represented in Mira structured project layer</span>
+          </div></div></div><div class="activity-date-group"><div class="activity-date"> 2026-04-03</div><div class="activity-entries">
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[airbnb-expense-filing]</span>
+            <span class="activity-action">Arie routed `expense-filing-001` through Mira via the HTTP bridge</span>
+          </div>
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[airbnb-expense-filing]</span>
+            <span class="activity-action">Mira-side intake acknowledged and normalized into the structured project layer</span>
+          </div>
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[airbnb-expense-filing]</span>
+            <span class="activity-action">First receipt filed: Nespresso C$193.32</span>
+          </div>
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[phase1-bridge-project-state]</span>
+            <span class="activity-action">Created and updated Hermes-centered operating contracts in `/Users/magi/Desktop/Mira/`</span>
+          </div>
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[phase1-bridge-project-state]</span>
+            <span class="activity-action">Synced Arie runtime docs in `~/.openclaw/workspace/` to the same Phase 1 model</span>
+          </div>
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[phase1-bridge-project-state]</span>
+            <span class="activity-action">Updated Arie-side project template and handoff schema</span>
+          </div>
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[phase1-bridge-project-state]</span>
+            <span class="activity-action">Added the initial Mira project registry and project-state system</span>
+          </div>
+          <div class="activity-entry">
+            
+            <span class="activity-agent">@ Mira</span>
+            <span class="activity-project">[phase1-bridge-project-state]</span>
+            <span class="activity-action">Added `/Users/magi/Desktop/Mira/ARIE_TO_MIRA_INTAKE_TEMPLATE.md`</span>
+          </div></div></div>
+</section>
+<section class="timeline-section">
+  <h2>📊 Agent Timeline</h2>
+  <div class="empty-state">No agent timeline data yet</div>
+</section>
+<section class="next-actions-section">
+  <h2>🔜 Next Actions</h2>
+  <div class="next-actions-project"><div class="next-actions-project-name">airbnb-expense-filing</div><ul class="next-actions-list"><li class="next-action-item">Confirm final spreadsheet columns</li><li class="next-action-item">Confirm category list for Airbnb expenses</li><li class="next-action-item">Document the receipt filing convention used in Phase 1</li></ul></div><div class="next-actions-project"><div class="next-actions-project-name">automation-smoketest</div><ul class="next-actions-list"><li class="next-action-item">Review request `automation-smoketest-001`</li><li class="next-action-item">Confirm next action for `automation-smoketest`</li></ul></div><div class="next-actions-project"><div class="next-actions-project-name">phase1-bridge-project-state</div><ul class="next-actions-list"><li class="next-action-item">Implement a true request lifecycle: received → processing → completed/failed</li><li class="next-action-item">Ensure tracked requests are both recorded and acted on, not just logged</li><li class="next-action-item">Decide whether status updates should continue through `[[discord:job-status]]` markers, direct chat responses, or both for this workflow</li><li class="next-action-item">Decide whether to clean bridge output so `/query` returns only the final answer body</li></ul></div>
+</section>
+</main>
+<script>{{JS_INLINE}}</script>
+</body>
+</html>
