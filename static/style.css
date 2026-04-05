@@ -67,6 +67,10 @@ body {
 .agent-section {
   margin-bottom: 24px;
 }
+
+.service-section {
+  margin-bottom: 24px;
+}
 .agent-panel {
   display: flex;
   gap: 12px;

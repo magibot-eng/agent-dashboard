@@ -40,9 +40,10 @@ def read_file(path: Path) -> str:
         return ""
 
 
-def get_agent_status() -> list:
-    """Collect agent status from processes, queue, and sessions."""
+def get_agent_status() -> tuple:
+    """Collect agent and service status. Returns (agents_list, services_list)."""
     agents = []
+    services = []
 
     # 1. Process status via ps
     try:
@@ -80,12 +81,12 @@ def get_agent_status() -> list:
         except Exception:
             pass
 
-    # 4. Build agent list
     now = datetime.now(timezone.utc)
 
+    # ── Services ──────────────────────────────────────────────────────────────
     # Worker
     worker_alive = "worker.py" in ps_output
-    agents.append({
+    services.append({
         "name": "Worker",
         "state": "running" if worker_alive else "error",
         "detail": "PID active" if worker_alive else "DEAD",
@@ -95,7 +96,7 @@ def get_agent_status() -> list:
     # Bridge
     bridge_alive = bridge_health is not None
     q_depth = bridge_health.get("queue_depth", queue_depth) if bridge_health else queue_depth
-    agents.append({
+    services.append({
         "name": "Bridge",
         "state": "running" if bridge_alive else "error",
         "detail": f"queue: {q_depth} pending" if bridge_alive else "DEAD",
@@ -104,13 +105,14 @@ def get_agent_status() -> list:
 
     # Dashboard
     dash_alive = "dashboard-server.py" in ps_output
-    agents.append({
+    services.append({
         "name": "Dashboard",
         "state": "running" if dash_alive else "error",
         "detail": "http://localhost:3000" if dash_alive else "DEAD",
         "light": "green" if dash_alive else "red",
     })
 
+    # ── Agents ─────────────────────────────────────────────────────────────────
     # Arie (last Telegram interaction via queue)
     arie_tasks = [t for t in pending_tasks if "arie" in t.get("source", "").lower()]
     if not arie_tasks and QUEUE_DIR.exists():
@@ -139,11 +141,31 @@ def get_agent_status() -> list:
             arie_state, arie_light, arie_detail = "idle", "green", "unknown"
     else:
         arie_state, arie_light, arie_detail = "unknown", "gray", "no recent activity"
-    agents.insert(0, {
+    agents.append({
         "name": "Arie",
         "state": arie_state,
         "detail": arie_detail,
         "light": arie_light,
+    })
+
+    # Mira (Hermes core — always running as CLI sessions)
+    mira_sessions_dir = Path.home() / ".hermes" / "sessions"
+    mira_recent = False
+    if mira_sessions_dir.exists():
+        for f in mira_sessions_dir.glob("session_*.json"):
+            try:
+                mtime = f.stat().st_mtime
+                age_min = int((now.timestamp() - mtime) / 60)
+                if age_min < 60:
+                    mira_recent = True
+                    break
+            except Exception:
+                pass
+    agents.append({
+        "name": "Mira",
+        "state": "idle" if mira_recent else "idle",
+        "detail": "Hermes core" if mira_recent else "idle",
+        "light": "green" if mira_recent else "gray",
     })
 
     # Magi (stateless — shows last active via queue source)
@@ -179,27 +201,7 @@ def get_agent_status() -> list:
         "light": "gray",
     })
 
-    # Mira (Hermes core — always running as CLI sessions)
-    mira_sessions_dir = Path.home() / ".hermes" / "sessions"
-    mira_recent = False
-    if mira_sessions_dir.exists():
-        for f in mira_sessions_dir.glob("session_*.json"):
-            try:
-                mtime = f.stat().st_mtime
-                age_min = int((now.timestamp() - mtime) / 60)
-                if age_min < 60:
-                    mira_recent = True
-                    break
-            except Exception:
-                pass
-    agents.insert(1, {
-        "name": "Mira",
-        "state": "idle" if mira_recent else "idle",
-        "detail": "Hermes core" if mira_recent else "idle",
-        "light": "green" if mira_recent else "gray",
-    })
-
-    return agents
+    return agents, services
 
 
 def parse_status_md(content: str) -> dict:
@@ -596,7 +598,7 @@ def generate_html(projects: list, index_projects: list) -> str:
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     # --- Agent Status ---
-    agent_status = get_agent_status()
+    agent_status, service_status = get_agent_status()
     agent_panel_html = ""
     for agent in agent_status:
         light = agent.get("light", "gray")
@@ -607,11 +609,22 @@ def generate_html(projects: list, index_projects: list) -> str:
   </div>
   <div class="agent-detail">{agent["detail"]}</div>
 </div>"""
+    service_panel_html = ""
+    for svc in service_status:
+        light = svc.get("light", "gray")
+        service_panel_html += f"""<div class="agent-card">
+  <div class="agent-header">
+    <div class="agent-light {light}"></div>
+    <span class="agent-name">{svc["name"]}</span>
+  </div>
+  <div class="agent-detail">{svc["detail"]}</div>
+</div>"""
 
     # Inject values into template
     html = template
     html = html.replace("{{CSS_INLINE}}", css_content)
     html = html.replace("{{AGENT_PANEL}}", agent_panel_html)
+    html = html.replace("{{SERVICE_PANEL}}", service_panel_html)
     html = html.replace("{{BLOCKERS}}", blockers_html)
     html = html.replace("{{PROJECT_CARDS}}", project_cards_html)
     html = html.replace("{{ACTIVITY_FEED}}", activity_feed_html)
@@ -662,8 +675,12 @@ def get_default_template() -> str:
 </header>
 <main>
 <section class="agent-section">
-  <h2>🤖 Agent Status</h2>
+  <h2>🤖 Agents</h2>
   {{AGENT_PANEL}}
+</section>
+<section class="service-section">
+  <h2>⚙️ Systems</h2>
+  {{SERVICE_PANEL}}
 </section>
 <section class="blockers-section">
   <h2>⚠️ Blockers &amp; Escalations</h2>
