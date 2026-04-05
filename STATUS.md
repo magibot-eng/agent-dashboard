@@ -1,19 +1,19 @@
 # Status: Agent Dashboard
 
 ## Current Phase
-Spec + design — ready for Magi to build
+Generator + server live — cron running, fswatch pending
 
 ## Progress
-- [x] Project brief written (PROJECT.md)
-- [x] Tasks defined (TASKS.md)
-- [ ] Magi: build generator script
-- [ ] Magi: build HTML template
-- [ ] Magi: web server setup
-- [ ] Mira: cron + fswatch
+- [x] Project brief (PROJECT.md)
+- [x] Generator script + CSS
+- [x] Web server on port 3000 (background)
+- [x] Cron job: regenerate every 5 min
+- [ ] fswatch for on-change regeneration
+- [ ] Persistent server (launchd)
 
 ## Blockers
 None
 
 ## Next Steps
-1. Magi picks up TASKS.md and starts building
-2. Mira sets up cron + fswatch once generator is working
+1. fswatch: regenerate on file change in projects/
+2. Persistent server: fix launchd plist
