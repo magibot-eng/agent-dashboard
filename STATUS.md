@@ -1,19 +1,22 @@
 # Status: Agent Dashboard
 
 ## Current Phase
-Generator + server live — cron running, fswatch pending
+Prototype / early open-source cleanup
 
 ## Progress
-- [x] Project brief (PROJECT.md)
-- [x] Generator script + CSS
-- [x] Web server on port 3000 (background)
-- [x] Cron job: regenerate every 5 min
-- [ ] fswatch for on-change regeneration
-- [ ] Persistent server (launchd)
+- [x] Generator script
+- [x] Static dashboard output
+- [x] Basic service/agent status panel
+- [x] Public-facing README
+- [x] Initial portability cleanup
+- [ ] Demo/sample dataset
+- [ ] Cleaner setup instructions
+- [ ] Further environment decoupling
 
 ## Blockers
 None
 
 ## Next Steps
-1. fswatch: regenerate on file change in projects/
-2. Persistent server: fix launchd plist
+1. add sample input data
+2. document setup and environment variables
+3. reduce remaining environment-specific assumptions

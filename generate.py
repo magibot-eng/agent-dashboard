@@ -13,13 +13,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-PROJECTS_DIR = Path.home() / "Desktop" / "Mira" / "projects"
+PROJECTS_DIR = Path(os.getenv("AGENT_DASHBOARD_PROJECTS_DIR", str(Path.home() / "Desktop" / "Mira" / "projects"))).expanduser()
 DASHBOARD_DIR = Path(__file__).parent
 OUTPUT_FILE = DASHBOARD_DIR / "index.html"
 TEMPLATE_FILE = DASHBOARD_DIR / "templates" / "dashboard.html"
 CSS_FILE = DASHBOARD_DIR / "static" / "style.css"
 INDEX_META_FILE = PROJECTS_DIR / "_INDEX.md"
-QUEUE_DIR = Path.home() / ".hermes" / "bridge-queue"
+QUEUE_DIR = Path(os.getenv("AGENT_DASHBOARD_QUEUE_DIR", str(Path.home() / ".hermes" / "bridge-queue"))).expanduser()
+BRIDGE_HEALTH_URL = os.getenv("AGENT_DASHBOARD_BRIDGE_HEALTH_URL", "http://127.0.0.1:8787/health")
 
 # Skip these directories
 SKIP_DIRS = {"_template", "_archived", ".git", "assets", "logs", "specs", "engineering"}
@@ -57,7 +58,7 @@ def get_agent_status() -> tuple:
     bridge_health = None
     try:
         req = urllib.request.Request(
-            "http://127.0.0.1:8787/health",
+            BRIDGE_HEALTH_URL,
             headers={"User-Agent": "dashboard-agent-check"}
         )
         with urllib.request.urlopen(req, timeout=3) as resp:

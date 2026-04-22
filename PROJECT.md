@@ -2,124 +2,72 @@
 
 ## What It Is
 
-A local web dashboard showing the agent team's real-time project status. Accessible at `http://[macmini]:3000` on the local network.
+A lightweight web dashboard for visualizing multi-agent project operations from structured project-state files.
 
-**Goal:** Wago opens the dashboard in the morning, sees at a glance what ran overnight, what's blocked, and what needs his attention — without digging through logs or Discord.
+**Goal:** give an operator a clear at-a-glance view of what ran recently, what is blocked, what changed, and what needs attention — without digging through logs.
 
 ---
 
-## Sections (Priority Order)
+## Sections
 
-### 1. Blockers + Escalations ⚠️ [MOST IMPORTANT]
-- All `[BLOCKED]` tasks across all projects
-- Each card shows: project, task, who is blocked, since when, and the error or wait condition
-- Escalations (things that needed human input) highlighted in red
-- If no blockers: "All clear ✅"
+### 1. Blockers + Escalations
+- blocked tasks across projects
+- each card shows: project, task, owner, age, and wait/error condition
+- escalations highlighted clearly
+- if no blockers: "All clear"
 
 ### 2. Project Status Cards
-- One card per active project
-- Shows: project name, current phase, last agent activity (time + agent), overall status badge
-- Status badges: 🟢 Active | 🟡 Blocked | 🔴 Escalated | ⚪ Paused
+- one card per active project
+- shows current phase, last activity, and overall health badge
 
-### 3. Overnight Activity Feed
-- Chronological log of agent actions, newest first
-- Groups by date, shows: timestamp, agent, project, action description
-- Scrollable, filterable by project and agent
+### 3. Activity Feed
+- chronological log of operations, newest first
+- filterable by project and agent/team
 
-### 4. Agent Activity Timeline
-- Horizontal timeline per agent showing what they worked on and when
-- Useful for seeing agent utilization across projects
+### 4. Agent Activity / Service Health
+- current agent/service status indicators
+- useful for spotting idle, blocked, or unhealthy components
 
-### 5. Next Actions [LOWER PRIORITY]
-- Upcoming tasks queued per project
-- Collapsed by default, expandable
+### 5. Next Actions
+- upcoming queued work per project
 
 ---
 
 ## Data Sources
 
-All data comes from existing project state files:
+The dashboard is driven by structured project-state files such as:
 
-```
-~/Desktop/Mira/projects/
-├── [project]/
-│   ├── TASKS.md         ← task status
-│   ├── RUNLOG.md        ← activity log
-│   ├── STATUS.md        ← project phase + status
-│   └── DECISIONS.md     ← decisions made
-└── _INDEX.md            ← project list + meta
-```
-
-**No new files.** The dashboard reads what agents already write.
+- `TASKS.md`
+- `RUNLOG.md`
+- `STATUS.md`
+- `DECISIONS.md`
 
 ---
 
 ## Tech Stack
 
-- **Generator:** Python script (`~/Desktop/Mira/agent-dashboard/generate.py`)
-- **Web server:** `nginx` on port 3000 (if already running) OR Python `http.server`
-- **Regeneration:** `cron` job runs every 5 minutes + triggers on file change via `fswatch`
-- **Static output:** `~/Desktop/Mira/agent-dashboard/index.html`
+- Python generator
+- static HTML/CSS output
+- optional cron or file-watch regeneration
+- optional local bridge/service health polling
 
 ---
 
 ## Design Direction
 
-- Dark theme (matches Discord / terminal aesthetic)
-- Clean, scannable — information density without clutter
-- Mobile-friendly (but browser-optimized per spec)
-- Color-coded status indicators
-- Last-updated timestamp visible on page
+- dark theme
+- scannable information density
+- color-coded status indicators
+- mobile-friendly but desktop-optimized
 
 ---
 
-## Project Structure
+## Status
 
-```
-~/Desktop/Mira/agent-dashboard/
-├── generate.py          ← reads project files, outputs HTML
-├── templates/
-│   └── dashboard.html    ← HTML template
-├── static/
-│   └── style.css        ← styles
-├── index.html           ← generated output (served)
-└── README.md            ← run instructions
-```
+Prototype / early reference implementation.
 
----
-
-## Cron Jobs
-
-| Schedule | Job |
-|----------|-----|
-| `*/5 * * * *` | Regenerate dashboard HTML |
-| On file change | Trigger regenerate (via fswatch) |
-
----
-
-## Out of Scope (Phase 1)
-
-- Authentication (local network only)
-- External access / Tailscale
-- Interactive task editing from dashboard
-- Real-time WebSocket updates
-
----
-
-## Ownership
-
-- **Magi:** builds the generator + web server
-- **Mira:** owns cron + fswatch setup + project state conventions
-- **Arie:** writes morning summaries to project state files (already in ops template)
-- **Wago:** reviews dashboard in morning, approves blockers via Telegram (home)
-
----
-
-## Success Criteria
-
-- [ ] Dashboard loads at `http://[macmini]:3000`
-- [ ] All active projects show correct status
-- [ ] Blockers appear prominently without false positives
-- [ ] Overnight activity feed is accurate and complete
-- [ ] Page loads in < 1 second
-- [ ] No manual intervention needed — cron handles regeneration
+Main near-term improvements:
+- path configuration cleanup
+- sample data/demo mode
+- more portable setup instructions
+- cleaner separation of reusable vs environment-specific logic
